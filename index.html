@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #0a0a0a;
+            color: #e5e5e5;
+            min-height: 100vh;
+            position: relative;
+            font-weight: 300;
+            line-height: 1.6;
+        }
+
+        /* Subtle grain texture */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(
+                    0deg,
+                    transparent,
+                    transparent 1px,
+                    rgba(255, 255, 255, 0.015) 1px,
+                    rgba(255, 255, 255, 0.015) 2px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    transparent,
+                    transparent 1px,
+                    rgba(255, 255, 255, 0.01) 1px,
+                    rgba(255, 255, 255, 0.01) 2px
+                );
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Subtle noise texture */
+        body::after {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 25% 25%, rgba(255,255,255,0.005) 0%, transparent 50%),
+                radial-gradient(circle at 75% 75%, rgba(255,255,255,0.003) 0%, transparent 50%),
+                radial-gradient(circle at 50% 50%, rgba(255,255,255,0.002) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 60px 30px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 80px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 40px;
+        }
+
+        .title {
+            font-size: 2.8rem;
+            font-weight: 300;
+            color: #ffffff;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            font-size: 0.9rem;
+            color: #666;
+            font-weight: 300;
+            letter-spacing: 0.02em;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 280px;
+            gap: 60px;
+            align-items: start;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+                gap: 50px;
+            }
+            
+            .container {
+                padding: 40px 20px;
+            }
+        }
+
+        .section {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 2px;
+            padding: 0;
+            backdrop-filter: blur(20px);
+        }
+
+        .section-header {
+            padding: 24px 32px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .section-content {
+            padding: 32px;
+        }
+
+        .todo-input {
+            display: flex;
+            gap: 1px;
+            margin-bottom: 32px;
+        }
+
+        .todo-input input {
+            flex: 1;
+            padding: 16px 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0;
+            background: rgba(255, 255, 255, 0.03);
+            color: #e5e5e5;
+            font-size: 0.95rem;
+            font-family: inherit;
+            font-weight: 300;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .todo-input input::placeholder {
+            color: #666;
+        }
+
+        .todo-input input:focus {
+            border-color: rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .btn {
+            padding: 16px 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0;
+            background: rgba(255, 255, 255, 0.03);
+            color: #e5e5e5;
+            font-size: 0.85rem;
+            font-family: inherit;
+            font-weight: 400;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            outline: none;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .btn:active {
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .todo-list {
+            list-style: none;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            padding: 20px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            transition: all 0.2s ease;
+        }
+
+        .todo-item:last-child {
+            border-bottom: none;
+        }
+
+        .todo-item:hover {
+            background: rgba(255, 255, 255, 0.02);
+            margin: 0 -32px;
+            padding-left: 32px;
+            padding-right: 32px;
+        }
+
+        .todo-item.completed {
+            opacity: 0.4;
+        }
+
+        .todo-item.completed .todo-text {
+            text-decoration: line-through;
+        }
+
+        .todo-checkbox {
+            width: 18px;
+            height: 18px;
+            margin-right: 20px;
+            cursor: pointer;
+            appearance: none;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 0;
+            background: transparent;
+            position: relative;
+            outline: none;
+        }
+
+        .todo-checkbox:checked {
+            background: #ffffff;
+            border-color: #ffffff;
+        }
+
+        .todo-checkbox:checked::after {
+            content: '✓';
+            position: absolute;
+            top: -2px;
+            left: 2px;
+            color: #000;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .todo-text {
+            flex: 1;
+            font-size: 0.95rem;
+            color: #e5e5e5;
+            font-weight: 300;
+        }
+
+        .todo-delete {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #999;
+            border-radius: 0;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-family: inherit;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            transition: all 0.2s ease;
+            outline: none;
+        }
+
+        .todo-delete:hover {
+            border-color: rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+        }
+
+        .timer-section {
+            position: sticky;
+            top: 40px;
+        }
+
+        .timer-display {
+            font-size: 3.5rem;
+            font-weight: 300;
+            margin: 32px 0;
+            color: #ffffff;
+            text-align: center;
+            letter-spacing: -0.02em;
+            font-feature-settings: 'tnum';
+        }
+
+        .timer-input {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .timer-input input {
+            width: 60px;
+            padding: 12px 8px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 0;
+            background: rgba(255, 255, 255, 0.03);
+            color: #e5e5e5;
+            font-size: 0.9rem;
+            font-family: inherit;
+            font-weight: 300;
+            margin-right: 12px;
+            outline: none;
+        }
+
+        .timer-input span {
+            font-size: 0.9rem;
+            color: #999;
+            font-weight: 300;
+        }
+
+        .timer-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .timer-status {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 0.8rem;
+            color: #666;
+            font-weight: 300;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #666;
+            font-size: 0.9rem;
+            font-weight: 300;
+            padding: 40px 0;
+        }
+
+        @keyframes pulse {
+            0%, 100% { 
+                opacity: 1; 
+            }
+            50% { 
+                opacity: 0.6; 
+            }
+        }
+
+        .timer-running {
+            animation: pulse 2s infinite ease-in-out;
+        }
+
+        /* Subtle focus indicators */
+        .btn:focus,
+        .todo-input input:focus,
+        .timer-input input:focus {
+            box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 1px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="title">Focus</h1>
+            <p class="subtitle">Clarity through simplicity</p>
+        </div>
+
+        <div class="main-content">
+            <div class="section">
+                <div class="section-header">
+                    <h2 class="section-title">Tasks</h2>
+                </div>
+                <div class="section-content">
+                    <div class="todo-input">
+                        <input type="text" id="todoInput" placeholder="Add a task..." />
+                        <button class="btn" onclick="addTodo()">Add</button>
+                    </div>
+                    <ul class="todo-list" id="todoList"></ul>
+                    <div class="empty-state" id="emptyState" style="display: none;">
+                        No tasks yet
+                    </div>
+                </div>
+            </div>
+
+            <div class="section timer-section">
+                <div class="section-header">
+                    <h2 class="section-title">Timer</h2>
+                </div>
+                <div class="section-content">
+                    <div class="timer-input">
+                        <input type="number" id="minutesInput" min="1" max="60" value="25" />
+                        <span>min</span>
+                    </div>
+                    <div class="timer-display" id="timerDisplay">25:00</div>
+                    <div class="timer-controls">
+                        <button class="btn" id="startBtn" onclick="startTimer()">Start</button>
+                        <button class="btn" id="stopBtn" onclick="stopTimer()" style="display: none;">Stop</button>
+                        <button class="btn" onclick="resetTimer()">Reset</button>
+                    </div>
+                    <div class="timer-status" id="timerStatus">Ready</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let todos = [];
+        let timerInterval = null;
+        let timeLeft = 25 * 60; // 25 minutes in seconds
+        let isRunning = false;
+        let timerDuration = 25 * 60;
+
+        // Audio context for beep sound
+        let audioContext = null;
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playBeep() {
+            initAudio();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            oscillator.frequency.setValueAtTime(800, audioContext.currentTime);
+            oscillator.type = 'sine';
+            
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.8);
+            
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + 0.8);
+        }
+
+        function addTodo() {
+            const input = document.getElementById('todoInput');
+            const text = input.value.trim();
+            
+            if (text === '') return;
+            
+            const todo = {
+                id: Date.now(),
+                text: text,
+                completed: false
+            };
+            
+            todos.push(todo);
+            input.value = '';
+            renderTodos();
+        }
+
+        function deleteTodo(id) {
+            todos = todos.filter(todo => todo.id !== id);
+            renderTodos();
+        }
+
+        function toggleTodo(id) {
+            const todo = todos.find(todo => todo.id === id);
+            if (todo) {
+                todo.completed = !todo.completed;
+                renderTodos();
+            }
+        }
+
+        function renderTodos() {
+            const todoList = document.getElementById('todoList');
+            const emptyState = document.getElementById('emptyState');
+            
+            if (todos.length === 0) {
+                todoList.style.display = 'none';
+                emptyState.style.display = 'block';
+                return;
+            }
+            
+            todoList.style.display = 'block';
+            emptyState.style.display = 'none';
+            
+            todoList.innerHTML = todos.map(todo => `
+                <li class="todo-item ${todo.completed ? 'completed' : ''}">
+                    <input type="checkbox" class="todo-checkbox" 
+                           ${todo.completed ? 'checked' : ''} 
+                           onchange="toggleTodo(${todo.id})">
+                    <span class="todo-text">${todo.text}</span>
+                    <button class="todo-delete" onclick="deleteTodo(${todo.id})">Remove</button>
+                </li>
+            `).join('');
+        }
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function updateTimerDisplay() {
+            document.getElementById('timerDisplay').textContent = formatTime(timeLeft);
+        }
+
+        function startTimer() {
+            initAudio(); // Initialize audio on user interaction
+            
+            if (isRunning) return;
+            
+            isRunning = true;
+            document.getElementById('startBtn').style.display = 'none';
+            document.getElementById('stopBtn').style.display = 'block';
+            document.getElementById('timerStatus').textContent = 'Focus';
+            document.getElementById('timerDisplay').classList.add('timer-running');
+            
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateTimerDisplay();
+                
+                if (timeLeft <= 0) {
+                    playBeep();
+                    resetTimer();
+                    setTimeout(() => {
+                        timeLeft = timerDuration;
+                        updateTimerDisplay();
+                        startTimer(); // Auto-restart
+                    }, 1000);
+                }
+            }, 1000);
+        }
+
+        function stopTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            document.getElementById('startBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('timerStatus').textContent = 'Paused';
+            document.getElementById('timerDisplay').classList.remove('timer-running');
+        }
+
+        function resetTimer() {
+            isRunning = false;
+            clearInterval(timerInterval);
+            const minutes = parseInt(document.getElementById('minutesInput').value) || 25;
+            timerDuration = minutes * 60;
+            timeLeft = timerDuration;
+            updateTimerDisplay();
+            document.getElementById('startBtn').style.display = 'block';
+            document.getElementById('stopBtn').style.display = 'none';
+            document.getElementById('timerStatus').textContent = 'Ready';
+            document.getElementById('timerDisplay').classList.remove('timer-running');
+        }
+
+        // Event listeners
+        document.getElementById('todoInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                addTodo();
+            }
+        });
+
+        document.getElementById('minutesInput').addEventListener('change', function() {
+            if (!isRunning) {
+                resetTimer();
+            }
+        });
+
+        // Initialize
+        renderTodos();
+        updateTimerDisplay();
+    </script>
+</body>
+</html>
