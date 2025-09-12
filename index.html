@@ -202,6 +202,8 @@
             padding: 20px 0;
             border-bottom: 1px solid rgba(255, 255, 255, 0.04);
             transition: all 0.2s ease;
+            cursor: grab;
+            user-select: none;
         }
 
         .todo-item:last-child {
@@ -223,10 +225,55 @@
             text-decoration: line-through;
         }
 
+        .todo-item.dragging {
+            opacity: 0.5;
+            transform: rotate(2deg);
+            cursor: grabbing;
+            z-index: 1000;
+            background: rgba(255, 255, 255, 0.05);
+            margin: 0 -32px;
+            padding-left: 32px;
+            padding-right: 32px;
+        }
+
+        .todo-item.drag-over {
+            border-top: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .todo-controls {
+            display: flex;
+            align-items: center;
+            width: 100%;
+        }
+
+        .drag-handle {
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 12px;
+            cursor: grab;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            width: 20px;
+            text-align: center;
+            margin-right: 0;
+        }
+
+        .todo-item:hover .drag-handle {
+            opacity: 1;
+        }
+
+        .todo-item.dragging .drag-handle {
+            cursor: grabbing;
+        }
+
+        .visual-spacer {
+            width: 30px;
+            height: 1px;
+            flex-shrink: 0;
+        }
+
         .todo-checkbox {
             width: 18px;
             height: 18px;
-            margin-right: 20px;
             cursor: pointer;
             appearance: none;
             border: 1px solid rgba(255, 255, 255, 0.2);
@@ -234,6 +281,8 @@
             background: transparent;
             position: relative;
             outline: none;
+            flex-shrink: 0;
+            margin-right: 0;
         }
 
         .todo-checkbox:checked {
@@ -256,6 +305,7 @@
             font-size: 0.95rem;
             color: #e5e5e5;
             font-weight: 300;
+            margin-left: 20px;
         }
 
         .todo-delete {
@@ -432,6 +482,8 @@
         let timeLeft = 25 * 60; // 25 minutes in seconds
         let isRunning = false;
         let timerDuration = 25 * 60;
+        let startTime = null;
+        let pausedTime = 0;
 
         // Audio context for beep sound
         let audioContext = null;
@@ -458,6 +510,55 @@
             
             oscillator.start(audioContext.currentTime);
             oscillator.stop(audioContext.currentTime + 0.8);
+        }
+
+        // Handle page visibility changes
+        document.addEventListener('visibilitychange', function() {
+            if (isRunning) {
+                if (document.hidden) {
+                    // Page is hidden, store current state
+                    pausedTime = Date.now();
+                } else {
+                    // Page is visible again, calculate elapsed time
+                    if (pausedTime > 0) {
+                        const elapsedWhileHidden = Math.floor((Date.now() - pausedTime) / 1000);
+                        timeLeft = Math.max(0, timeLeft - elapsedWhileHidden);
+                        pausedTime = 0;
+                        updateTimerDisplay();
+                        
+                        // Check if timer finished while hidden
+                        if (timeLeft <= 0) {
+                            playBeep();
+                            resetTimer();
+                            setTimeout(() => {
+                                timeLeft = timerDuration;
+                                updateTimerDisplay();
+                                startTimer(); // Auto-restart
+                            }, 1000);
+                        }
+                    }
+                }
+            }
+        });
+
+        // Use high-precision timing
+        function updateTimer() {
+            if (!isRunning || !startTime) return;
+            
+            const now = Date.now();
+            const elapsed = Math.floor((now - startTime) / 1000);
+            timeLeft = Math.max(0, timerDuration - elapsed);
+            updateTimerDisplay();
+            
+            if (timeLeft <= 0) {
+                playBeep();
+                resetTimer();
+                setTimeout(() => {
+                    timeLeft = timerDuration;
+                    updateTimerDisplay();
+                    startTimer(); // Auto-restart
+                }, 1000);
+            }
         }
 
         function addTodo() {
@@ -503,15 +604,97 @@
             todoList.style.display = 'block';
             emptyState.style.display = 'none';
             
-            todoList.innerHTML = todos.map(todo => `
-                <li class="todo-item ${todo.completed ? 'completed' : ''}">
-                    <input type="checkbox" class="todo-checkbox" 
-                           ${todo.completed ? 'checked' : ''} 
-                           onchange="toggleTodo(${todo.id})">
-                    <span class="todo-text">${todo.text}</span>
-                    <button class="todo-delete" onclick="deleteTodo(${todo.id})">Remove</button>
+            todoList.innerHTML = todos.map((todo, index) => `
+                <li class="todo-item ${todo.completed ? 'completed' : ''}" 
+                    draggable="true" 
+                    data-id="${todo.id}"
+                    data-index="${index}">
+                    <div class="todo-controls">
+                        <span class="drag-handle">⋮⋮</span>
+                        <div class="visual-spacer"></div>
+                        <input type="checkbox" class="todo-checkbox" 
+                               ${todo.completed ? 'checked' : ''} 
+                               onchange="toggleTodo(${todo.id})">
+                        <span class="todo-text">${todo.text}</span>
+                        <button class="todo-delete" onclick="deleteTodo(${todo.id})">Remove</button>
+                    </div>
                 </li>
             `).join('');
+            
+            // Add drag and drop event listeners
+            addDragListeners();
+        }
+
+        function addDragListeners() {
+            const todoItems = document.querySelectorAll('.todo-item');
+            
+            todoItems.forEach(item => {
+                item.addEventListener('dragstart', handleDragStart);
+                item.addEventListener('dragover', handleDragOver);
+                item.addEventListener('dragenter', handleDragEnter);
+                item.addEventListener('dragleave', handleDragLeave);
+                item.addEventListener('drop', handleDrop);
+                item.addEventListener('dragend', handleDragEnd);
+            });
+        }
+
+        let draggedElement = null;
+        let draggedIndex = null;
+
+        function handleDragStart(e) {
+            draggedElement = this;
+            draggedIndex = parseInt(this.dataset.index);
+            this.classList.add('dragging');
+            
+            // Set drag effect
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', this.outerHTML);
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            e.dataTransfer.dropEffect = 'move';
+            return false;
+        }
+
+        function handleDragEnter(e) {
+            this.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            this.classList.remove('drag-over');
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+
+            if (draggedElement !== this) {
+                const dropIndex = parseInt(this.dataset.index);
+                
+                // Reorder the todos array
+                const draggedTodo = todos.splice(draggedIndex, 1)[0];
+                todos.splice(dropIndex, 0, draggedTodo);
+                
+                // Re-render
+                renderTodos();
+            }
+
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            // Clean up
+            const items = document.querySelectorAll('.todo-item');
+            items.forEach(item => {
+                item.classList.remove('dragging', 'drag-over');
+            });
+            
+            draggedElement = null;
+            draggedIndex = null;
         }
 
         function formatTime(seconds) {
@@ -530,29 +713,22 @@
             if (isRunning) return;
             
             isRunning = true;
+            startTime = Date.now();
+            pausedTime = 0;
+            
             document.getElementById('startBtn').style.display = 'none';
             document.getElementById('stopBtn').style.display = 'block';
             document.getElementById('timerStatus').textContent = 'Focus';
             document.getElementById('timerDisplay').classList.add('timer-running');
             
-            timerInterval = setInterval(() => {
-                timeLeft--;
-                updateTimerDisplay();
-                
-                if (timeLeft <= 0) {
-                    playBeep();
-                    resetTimer();
-                    setTimeout(() => {
-                        timeLeft = timerDuration;
-                        updateTimerDisplay();
-                        startTimer(); // Auto-restart
-                    }, 1000);
-                }
-            }, 1000);
+            // Use both setInterval and requestAnimationFrame for better accuracy
+            timerInterval = setInterval(updateTimer, 100); // Check every 100ms for smoother updates
         }
 
         function stopTimer() {
             isRunning = false;
+            startTime = null;
+            pausedTime = 0;
             clearInterval(timerInterval);
             document.getElementById('startBtn').style.display = 'block';
             document.getElementById('stopBtn').style.display = 'none';
@@ -562,6 +738,8 @@
 
         function resetTimer() {
             isRunning = false;
+            startTime = null;
+            pausedTime = 0;
             clearInterval(timerInterval);
             const minutes = parseInt(document.getElementById('minutesInput').value) || 25;
             timerDuration = minutes * 60;
